@@ -1,83 +1,75 @@
-// Copy the rendered news image into the make.fun output directory and
-// report any hard gate limit the file misses. Standard library only.
-const fs = require("node:fs");
-const path = require("node:path");
-const process = require("node:process");
+#!/usr/bin/env node
+'use strict';
 
-const BYTE_LIMIT = 1048576;
-const SIDE_LIMIT = 1024;
+// Copy the finished entry into the judge's output directory and surface any
+// gate-limit problems on stderr. Standard library only, no build step.
 
-const src = path.join(__dirname, "entry.png");
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const dst = path.join(outDir, "entry.png");
+const fs = require('node:fs');
+const path = require('node:path');
 
-fs.mkdirSync(outDir, { recursive: true });
-fs.copyFileSync(src, dst);
-
-function note(message) {
-  process.stderr.write("WARNING: " + message + "\n");
-}
+const MAX_BYTES = 1048576;
+const MAX_DIM = 1024;
+const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function jpegSize(buf) {
   let i = 2;
   while (i + 9 < buf.length) {
-    if (buf[i] !== 0xff) {
-      i += 1;
-      continue;
-    }
+    if (buf[i] !== 0xff) return { w: 0, h: 0 };
     let marker = buf[i + 1];
-    while (marker === 0xff) {
-      i += 1;
-      marker = buf[i + 1];
-    }
-    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
-      i += 2;
-      continue;
-    }
-    const length = buf.readUInt16BE(i + 2);
-    const isFrame = marker >= 0xc0 && marker <= 0xcf &&
+    while (marker === 0xff) { i += 1; marker = buf[i + 1]; }
+    i += 2;
+    if (marker === 0xd8 || marker === 0xd9) continue;
+    if (i + 2 > buf.length) break;
+    const len = buf.readUInt16BE(i);
+    if (len < 2) break;
+    const isSof = marker >= 0xc0 && marker <= 0xcf &&
       marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-    if (isFrame) {
-      return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    if (isSof && i + 7 < buf.length) {
+      return { h: buf.readUInt16BE(i + 3), w: buf.readUInt16BE(i + 5) };
     }
-    i += 2 + length;
+    i += len;
   }
-  return [null, null];
+  return { w: 0, h: 0 };
 }
 
-const bytes = fs.readFileSync(dst);
-const size = bytes.length;
-
-if (size > BYTE_LIMIT) {
-  note(`entry.png is ${size} bytes; the limit is ${BYTE_LIMIT}.`);
+function readKindAndSize(buf) {
+  if (buf.length >= 24 && buf.subarray(0, 8).equals(PNG_SIG) &&
+      buf.toString('ascii', 12, 16) === 'IHDR') {
+    return { kind: 'png', w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    const { w, h } = jpegSize(buf);
+    return { kind: 'jpeg', w, h };
+  }
+  return { kind: 'unknown', w: 0, h: 0 };
 }
 
-let format = "unknown";
-let width = null;
-let height = null;
-
-const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const isPng = bytes.length >= 24 && pngMagic.every((b, i) => bytes[i] === b);
-const isJpeg = bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 &&
-  bytes[2] === 0xff;
-
-if (isPng) {
-  format = "PNG";
-  width = bytes.readUInt32BE(16);
-  height = bytes.readUInt32BE(20);
-} else if (isJpeg) {
-  format = "JPEG";
-  const dimensions = jpegSize(bytes);
-  width = dimensions[0];
-  height = dimensions[1];
+const source = path.resolve(process.cwd(), 'entry.png');
+if (!fs.existsSync(source)) {
+  console.error(`ERROR: cannot find ${source}`);
+  process.exit(1);
 }
 
-if (format === "unknown") {
-  note("entry.png is not a PNG or JPEG file.");
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const target = path.join(outputDir, 'entry.png');
+const bytes = fs.readFileSync(source);
+fs.mkdirSync(outputDir, { recursive: true });
+fs.writeFileSync(target, bytes);
+
+const { kind, w, h } = readKindAndSize(bytes);
+const warnings = [];
+if (bytes.length > MAX_BYTES) {
+  warnings.push(`file is ${bytes.length} bytes, over the ${MAX_BYTES}-byte limit`);
+}
+if (kind === 'unknown') {
+  warnings.push('file is neither a valid PNG nor a JPEG');
+}
+if ((w > MAX_DIM || h > MAX_DIM) && kind !== 'unknown') {
+  warnings.push(`dimensions ${w}x${h} exceed ${MAX_DIM}x${MAX_DIM}`);
+}
+if (kind === 'jpeg' && (w === 0 || h === 0)) {
+  warnings.push('could not read JPEG dimensions');
 }
 
-if (width === null || height === null) {
-  note("entry.png dimensions could not be read.");
-} else if (width > SIDE_LIMIT || height > SIDE_LIMIT) {
-  note(`entry.png is ${width}x${height}; the side limit is ${SIDE_LIMIT}px.`);
-}
+for (const warning of warnings) console.error('WARNING: ' + warning);
+console.log(`copied ${source} -> ${target} (${bytes.length} bytes, ${kind} ${w}x${h})`);

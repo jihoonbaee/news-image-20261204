@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/news-image-20261204/jihoonbaee/news-image-20261204/rank.svg)](https://make.fun/bounty/news-image-20261204/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261204)
 [![reward](https://make.fun/badge/news-image-20261204/jihoonbaee/news-image-20261204/reward.svg)](https://make.fun/bounty/news-image-20261204?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261204)
 
-Friday 4 December 2026 — The World in One Image. A 1024×1024 editorial poster that condenses Friday 4 December 2026 into 23 stories: Kyiv's day of mourning that ended with a fresh ballistic-missile attack, a surprise 6,000-job drop in US November payrolls, Papua's police-updated multi-day death toll of 62, and ten mid cards plus ten one-line briefs across markets, courts, diplomacy, climate, sport and culture. The bottom strip names earlier-week items that are deliberately not presented as Friday news.
+Friday 4 December 2026 — The World in One Image. A deterministic 1024×1024 news front page carrying 30 dated dispatches: Kyiv mourning the 13 victims of the 2–3 December strikes as a fresh ballistic-missile attack hits the capital, US employers shedding 6,000 nonfarm jobs in November, and Papua police raising a multi-day unrest toll to 62, followed by the RBI's surprise 50 bp hike, Iran's unverified Hormuz mine claim stamped as unconfirmed, and mid cards and briefs spanning markets, courts, diplomacy, climate, sport and culture. Every number stays inside its source's claim bounds, and the bottom DATE CHECK strip names earlier-week items deliberately not presented as Friday news.
 
 ## Run it
 

@@ -44,7 +44,7 @@ function readKindAndSize(buf) {
   return { kind: 'unknown', w: 0, h: 0 };
 }
 
-const source = path.resolve(process.cwd(), 'entry.png');
+const source = path.join(__dirname, 'entry.png');
 if (!fs.existsSync(source)) {
   console.error(`ERROR: cannot find ${source}`);
   process.exit(1);
